@@ -1,11 +1,38 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useNavigate } from "react-router-dom"
 import heart from "../assets/icons/heart.svg"
 import heartOutline from "../assets/icons/heart-outline.svg"
-
+import { toPng } from "html-to-image";
 
 function Result({foods, category, onToggle}){
+    const shareRef = useRef(null);
 
+    const handleShareClick = async () => {
+        if (!shareRef.current || !ranking[0]) return;
+
+        try {
+            const dataUrl = await toPng(shareRef.current, {
+                pixelRatio: 2,
+                backgroundColor: "#fffaf7",
+                cacheBust: false,
+                skipFonts: true,
+                filter: (node) => node.tagName !== "BUTTON"
+            });
+
+            const link = document.createElement("a");
+
+            link.download = `오늘의추천_${ranking[0].name}.png`;
+            link.href = dataUrl;
+
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+        } catch (error) {
+            console.error("이미지 저장 오류:", error);
+            alert("이미지 저장에 실패했습니다.");
+        }
+    };
     const navigate = useNavigate();
     const [ranking,setRanking] = useState([]); // 추천 음식 순위 저장 객체
     
@@ -37,7 +64,8 @@ function Result({foods, category, onToggle}){
     <div className="max-w-3xl mx-auto">
 
       {/* 메인 추천 */}
-      <section className="text-center mb-10">
+      <div ref={shareRef}
+           className="bg-[#fffaf7] rounded-2xl p-8 text-center">
         <p className="text-sm font-semibold text-red-400 mb-2">
           TODAY'S PICK
         </p>
@@ -81,7 +109,7 @@ function Result({foods, category, onToggle}){
             />
           </button>
         </div>
-      </section>
+      </div>
 
 
       {/* 선택 키워드 */}
@@ -209,6 +237,7 @@ function Result({foods, category, onToggle}){
 
         <button
           type="button"
+          onClick={handleShareClick}
           className="flex-1
                      py-3
                      border border-gray-300
