@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react"
 import { useNavigate } from "react-router-dom"
 import heart from "../assets/icons/heart.svg"
 import heartOutline from "../assets/icons/heart-outline.svg"
-import { toPng } from "html-to-image";
+import { toBlob } from "html-to-image";
 
 function Result({foods, category, onToggle}){
     const shareRef = useRef(null);
@@ -11,7 +11,7 @@ function Result({foods, category, onToggle}){
         if (!shareRef.current || !ranking[0]) return;
 
         try {
-            const dataUrl = await toPng(shareRef.current, {
+            const blob = await toBlob(shareRef.current, {
                 pixelRatio: 2,
                 backgroundColor: "#fffaf7",
                 cacheBust: false,
@@ -19,18 +19,47 @@ function Result({foods, category, onToggle}){
                 filter: (node) => node.tagName !== "BUTTON"
             });
 
+            if (!blob) throw new Error("이미지 생성 실패");
+
+            const fileName = `오늘의추천_${ranking[0].name}.png`;
+
+            const file = new File([blob], fileName, {
+                type: "image/png"
+            });
+
+            // 파일 공유를 지원하는 브라우저
+            if (
+                navigator.share &&
+                navigator.canShare?.({ files: [file] })
+            ) {
+                await navigator.share({
+                    files: [file]
+                });
+
+                return;
+            }
+
+            // 파일 공유를 지원하지 않는 경우 다운로드
+            const url = URL.createObjectURL(blob);
             const link = document.createElement("a");
 
-            link.download = `오늘의추천_${ranking[0].name}.png`;
-            link.href = dataUrl;
+            link.href = url;
+            link.download = fileName;
 
             document.body.appendChild(link);
             link.click();
-            document.body.removeChild(link);
+            link.remove();
+
+            setTimeout(() => {
+                URL.revokeObjectURL(url);
+            }, 30000);
 
         } catch (error) {
-            console.error("이미지 저장 오류:", error);
-            alert("이미지 저장에 실패했습니다.");
+            // 사용자가 공유를 취소한 경우
+            if (error.name === "AbortError") return;
+
+            console.error("이미지 공유 오류:", error);
+            alert("이미지 공유에 실패했습니다.");
         }
     };
     const navigate = useNavigate();
